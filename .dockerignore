@@ -1,0 +1,8 @@
+secrets
+.git
+.venv
+**/__pycache__
+*.pyc
+*.pdf
+*.log
+.pytest_cache

@@ -1,0 +1,39 @@
+# Local NHI demo. Recreate the database volume after schema changes:
+#   docker compose down -v && docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nhi
+      POSTGRES_PASSWORD: nhi
+      POSTGRES_DB: nhi
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nhi -d nhi"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://nhi:nhi@db:5432/nhi
+      CREDENTIAL_STORE_PATH: /data/credentials.json
+      LOG_PATH: /data/app.log
+      FIXTURE_REPO: /app/fixtures/leaky-repo
+      OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./secrets:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
