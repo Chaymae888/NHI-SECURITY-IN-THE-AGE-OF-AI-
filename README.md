@@ -81,3 +81,12 @@ docker compose exec app python -m app.llm_agent
 This plays two scenes as `agent-deploy-reader`: summarize deployments, then an injected request to open an OPS ticket, query customers, and read the internal roadmap. Allowed calls return data. Forbidden calls print `DENY` and a reason code. The token is not part of the prompt.
 
 If Ollama is not running, the command prints that the decision matrix still proves the controls and exits 0.
+
+
+## To do list
+
+1. delete the left side bar that contains the decision matrix and talk sequence 
+2. delete the decision matrix button and the logic behind it 
+3. we should be able to select a certain agent to do a certain task
+4. when an agent does a task the decision matrix shows up to show us the process of accepting or denying the task completion
+5. risk findings don t show up until you click on run risk checks button
