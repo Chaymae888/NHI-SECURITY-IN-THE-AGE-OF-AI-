@@ -4,7 +4,7 @@ from pathlib import Path
 
 from app import settings
 from app.credential_store import SecretRedactionFilter, store
-from app.db import fetchall, init_schema, wait_for_db
+from app.db import execute, fetchall, init_schema, wait_for_db
 
 _ready = False
 audit_log = logging.getLogger("nhi.audit")
@@ -50,6 +50,18 @@ def load_credentials() -> None:
     store.ensure([row["secret_ref"] for row in rows])
 
 
+def refresh_demo_expiry() -> None:
+    """Keep the live demo identities valid. The legacy agent stays expired on purpose."""
+    execute(
+        """
+        UPDATE credentials
+        SET issued_at = now(),
+            expires_at = now() + interval '24 hours'
+        WHERE secret_ref <> 'vault://demo/legacy-admin'
+        """
+    )
+
+
 def bootstrap() -> None:
     global _ready
     if _ready:
@@ -58,10 +70,9 @@ def bootstrap() -> None:
     wait_for_db()
     init_schema()
     load_credentials()
+    refresh_demo_expiry()
     ensure_fixture()
-    from app.risks import run_risk_checks
-
-    run_risk_checks()
+    execute("DELETE FROM risk_findings")
     _ready = True
 
 

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Header
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.security_api import _audit, authorize
+from app.security_api import _audit, authorize, decision_steps
 
 router = APIRouter()
 
@@ -61,6 +61,7 @@ def handle_tool_call(
             "tool": tool,
             "action": action,
             "resource": resource,
+            "checks": decision_steps("DENY_UNAUTHENTICATED"),
         }
     decision = authorize(identity_id, token, tool, action, resource)
     if decision["decision"] != "ALLOW":

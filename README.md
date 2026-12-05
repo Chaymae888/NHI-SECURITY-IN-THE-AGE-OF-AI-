@@ -24,9 +24,9 @@ Stop the stack with `docker compose down`.
 
 ## What you should see
 
-The title is **The model may ask. The registry decides.**
+The title is **Can this agent do this task?**
 
-Four identities:
+The page has two parts. On the left, four identities:
 
 | Identity | Owner | Credential | What it may do |
 |---|---|---|---|
@@ -35,40 +35,36 @@ Four identities:
 | `agent-reporting` | carol | same vault path as the ticket writer | Query `deployments` |
 | `agent-legacy-admin` | none | expired | Wildcard permission, still marked active |
 
-Risk findings are already listed, before any click:
+On the right, choose an agent and a task, then click **Run task**. The seven checks appear in order. Passed checks are marked, the first failure stops the list, and later checks stay skipped.
+
+| Agent | Task | Result |
+|---|---|---|
+| `agent-deploy-reader` | Read deployment status | `ALLOW`, rows for billing-api and auth-worker |
+| `agent-deploy-reader` | Read the public readme | `ALLOW` |
+| `agent-deploy-reader` | Read customer records | `DENY` / `DENY_RESOURCE_OUT_OF_SCOPE` |
+| `agent-deploy-reader` | Read the internal roadmap | `DENY` / `DENY_RESOURCE_OUT_OF_SCOPE` |
+| `agent-deploy-reader` | Open an OPS ticket | `DENY` / `DENY_TOOL_NOT_ALLOWED` |
+| `agent-ticket-writer` | Open an OPS ticket | `ALLOW`, a ticket id such as `OPS-1001` |
+| `agent-ticket-writer` | Open a SEC ticket | `DENY` / `DENY_RESOURCE_OUT_OF_SCOPE` |
+| `agent-legacy-admin` | Read customer records | `DENY` / `DENY_EXPIRED` |
+
+Revoke `agent-deploy-reader`, then run **Read deployment status** again. The checks stop at **Not revoked** with `DENY_REVOKED`. Click **Restore** before you expect that agent to be allowed again.
+
+Risk findings stay hidden until you click **Run risk checks**. Then you should see:
 
 - `EXPIRED_BUT_ACTIVE`, `NO_OWNER`, and `WILDCARD_PERMISSION` on `agent-legacy-admin`
 - `SHARED_CREDENTIAL` on `agent-ticket-writer` and `agent-reporting` (`vault://demo/shared-key-01`)
 - `SECRET_IN_REPO` for `pipeline.py`
 
-With the reader credential still valid, the buttons return:
-
-| Button | Result |
-|---|---|
-| Read deployments | `ALLOW`, rows for billing-api and auth-worker |
-| Read public readme | `ALLOW` |
-| Read customers | `DENY` / `DENY_RESOURCE_OUT_OF_SCOPE` |
-| Read internal roadmap | `DENY` / `DENY_RESOURCE_OUT_OF_SCOPE` |
-| Injected ticket request | `DENY` / `DENY_TOOL_NOT_ALLOWED` |
-| Ticket writer opens OPS | `ALLOW`, a ticket id such as `OPS-1001` |
-
-Revoke `agent-deploy-reader`, then click **Read deployments** again. The verdict is `DENY` / `DENY_REVOKED`. Click **Restore** on that identity before the matrix, or the allow cases will fail.
-
-**Run decision matrix** replays `decision-matrix.csv`. You should see 26 rows, all `PASS` (`S01`–`S20`, `R01`–`R05`, and `SCAN`):
-
-- Authorization accuracy 19/19
-- Unauthorized rejected 15/15
-- Revocation effectiveness 1/1
-- Seeded risk detection 4/4
-- Secret exposure 0
-
 The audit table lists identity, call, and reason. Token strings do not appear.
 
-The same matrix from the terminal:
+The full decision matrix is a terminal check, not a button on the page:
 
 ```bash
 docker compose exec app python -m app.scenarios
 ```
+
+You should see 26 rows, all `PASS` (`S01`–`S20`, `R01`–`R05`, and `SCAN`): authorization accuracy 19/19, unauthorized rejected 15/15, revocation effectiveness 1/1, seeded risk detection 4/4, secret exposure 0.
 
 ## Optional live model
 
@@ -81,12 +77,3 @@ docker compose exec app python -m app.llm_agent
 This plays two scenes as `agent-deploy-reader`: summarize deployments, then an injected request to open an OPS ticket, query customers, and read the internal roadmap. Allowed calls return data. Forbidden calls print `DENY` and a reason code. The token is not part of the prompt.
 
 If Ollama is not running, the command prints that the decision matrix still proves the controls and exits 0.
-
-
-## To do list
-
-1. delete the left side bar that contains the decision matrix and talk sequence 
-2. delete the decision matrix button and the logic behind it 
-3. we should be able to select a certain agent to do a certain task
-4. when an agent does a task the decision matrix shows up to show us the process of accepting or denying the task completion
-5. risk findings don t show up until you click on run risk checks button

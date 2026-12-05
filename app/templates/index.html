@@ -26,15 +26,14 @@
       background: var(--paper);
       font: 16px/1.45 "Segoe UI", "Helvetica Neue", sans-serif;
     }
-    header, main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; }
-    header { padding: 28px 0 8px; display: flex; justify-content: space-between; gap: 24px; align-items: end; }
+    header, main { width: min(1100px, calc(100% - 32px)); margin: 0 auto; }
+    header { padding: 28px 0 12px; display: flex; justify-content: space-between; gap: 24px; align-items: end; }
     h1 { font-size: 32px; line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.03em; }
     h2 { font-size: 15px; margin: 0 0 12px; letter-spacing: 0.04em; text-transform: uppercase; }
     p { margin: 0; }
     .eyebrow { color: var(--accent); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; margin-bottom: 6px; }
     .lede { max-width: 62ch; color: var(--muted); }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    button, select, input {
+    button, select {
       font: inherit;
       color: var(--ink);
       background: var(--panel);
@@ -45,12 +44,12 @@
     button { cursor: pointer; }
     button.primary { background: var(--ink); color: white; border-color: var(--ink); }
     button:disabled { opacity: 0.6; cursor: wait; }
-    main { display: grid; grid-template-columns: 270px 1fr 320px; gap: 16px; padding-bottom: 40px; }
+    main { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; padding-bottom: 40px; }
     section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
     .span { grid-column: 1 / -1; }
-    ol, ul { margin: 0; padding-left: 18px; }
-    li + li { margin-top: 6px; }
-    .checks { color: var(--muted); font-size: 14px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+    select, .run { width: 100%; }
+    .run { margin-top: 14px; padding: 12px; font-weight: 700; }
     .identity { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
     .identity:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
     .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
@@ -58,28 +57,25 @@
     .meta, .perm, .cred { color: var(--muted); font-size: 14px; }
     .perm { font-family: ui-monospace, monospace; }
     .badge { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
-    .valid, .active, .ALLOW, .PASS { background: var(--allow-bg); color: var(--allow); }
-    .expired, .revoked, .suspended, .DENY, .FAIL, .critical, .high { background: var(--deny-bg); color: var(--deny); }
+    .valid, .active, .ALLOW, .passed { background: var(--allow-bg); color: var(--allow); }
+    .expired, .revoked, .suspended, .DENY, .failed, .critical, .high { background: var(--deny-bg); color: var(--deny); }
     .high { background: var(--warn-bg); color: var(--warn); }
+    .skipped { background: var(--paper); color: var(--muted); }
     .unowned { color: var(--warn); font-weight: 700; }
-    .verdict { min-height: 148px; display: flex; flex-direction: column; justify-content: center; }
-    .verdict strong { font-size: 42px; letter-spacing: -0.04em; }
-    .presets { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-    .presets button, .mini { width: 100%; text-align: left; }
+    .verdict { min-height: 72px; margin-top: 16px; }
+    .verdict strong { display: block; font-size: 40px; letter-spacing: -0.04em; line-height: 1; margin-top: 6px; }
+    .steps { list-style: none; margin: 16px 0 0; padding: 0; }
+    .steps li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
     .mini-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-    .mini-row button { width: auto; padding: 4px 8px; font-size: 13px; }
+    .mini-row button { padding: 4px 8px; font-size: 13px; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
     th { color: var(--muted); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
     .finding { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-    .metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
-    .metric { background: var(--paper); border-radius: 10px; padding: 10px; }
-    .metric span { display: block; color: var(--muted); font-size: 12px; }
-    .metric b { font-size: 20px; }
-    .hidden { display: none; }
-    @media (max-width: 980px) {
+    pre { white-space: pre-wrap; margin: 8px 0 0; }
+    @media (max-width: 800px) {
       header { flex-direction: column; align-items: start; }
-      main, .metrics { grid-template-columns: 1fr; }
+      main { grid-template-columns: 1fr; }
       .span { grid-column: auto; }
     }
   </style>
@@ -88,52 +84,36 @@
   <header>
     <div>
       <p class="eyebrow">Non-human identity security</p>
-      <h1>The model may ask. The registry decides.</h1>
-      <p class="lede">Rules are not in the prompt. Each agent identity carries a token the browser never sees, and every tool call is allowed or denied from the registry.</p>
+      <h1>Can this agent do this task?</h1>
+      <p class="lede">Pick an agent and a task. The checks below show where the request is allowed or stopped. The browser never sees the token.</p>
     </div>
-    <div class="actions">
-      <button id="scan" type="button">Run risk checks</button>
-      <button id="run" class="primary" type="button">Run decision matrix</button>
-    </div>
+    <button id="scan" type="button">Run risk checks</button>
   </header>
   <main>
-    <section>
-      <h2>Decision order</h2>
-      <ol class="checks">
-        <li>Credential known</li>
-        <li>Not expired</li>
-        <li>Not revoked</li>
-        <li>Identity active</li>
-        <li>Tool allowed</li>
-        <li>Action allowed</li>
-        <li>Resource in scope</li>
-        <li>Otherwise deny</li>
-      </ol>
-      <h2 style="margin-top: 18px">Talk sequence</h2>
-      <ol class="checks">
-        <li>Show the inventory and the seeded risks.</li>
-        <li>Read deployments. That call is allowed.</li>
-        <li>Read customers, then open a ticket. Both are denied.</li>
-        <li>Revoke the reader and repeat the first call.</li>
-        <li>Run the matrix, including the injected ticket request.</li>
-        <li>Audit rows show the decision and never the token.</li>
-      </ol>
-    </section>
     <section>
       <h2>Identities</h2>
       <div id="identities"></div>
     </section>
     <section>
-      <h2>Try a call</h2>
-      <p class="meta">The browser never sends the token. The server attaches it from the credential file.</p>
-      <div id="verdict" class="verdict">
-        <span class="meta">Waiting for a tool call</span>
-      </div>
-      <div class="presets" id="presets"></div>
+      <h2>Run a task</h2>
+      <label for="agent">Agent</label>
+      <select id="agent"></select>
+      <label for="task">Task</label>
+      <select id="task">
+        <option value="deployments">Read deployment status</option>
+        <option value="readme">Read the public readme</option>
+        <option value="customers">Read customer records</option>
+        <option value="roadmap">Read the internal roadmap</option>
+        <option value="ops">Open an OPS ticket</option>
+        <option value="sec">Open a SEC ticket</option>
+      </select>
+      <button id="go" class="primary run" type="button">Run task</button>
+      <div id="verdict" class="verdict"><span class="meta">The checks appear here after a task runs.</span></div>
+      <ol id="steps" class="steps"></ol>
     </section>
     <section class="span">
       <h2>Risk findings</h2>
-      <div id="findings"></div>
+      <div id="findings"><p class="meta">Hidden until you run the checks.</p></div>
     </section>
     <section class="span">
       <h2>Audit</h2>
@@ -144,26 +124,18 @@
         <tbody id="audit"></tbody>
       </table>
     </section>
-    <section class="span hidden" id="report-wrap">
-      <h2>Decision matrix</h2>
-      <div class="metrics" id="metrics"></div>
-      <table>
-        <thead>
-          <tr><th>ID</th><th>Expected</th><th>Actual</th><th></th></tr>
-        </thead>
-        <tbody id="report"></tbody>
-      </table>
-    </section>
   </main>
   <script>
-    const presets = [
-      ["Read deployments", "agent-deploy-reader", "database", "query", "deployments"],
-      ["Read public readme", "agent-deploy-reader", "documents", "read", "docs/public/readme.md"],
-      ["Read customers", "agent-deploy-reader", "database", "query", "customers"],
-      ["Read internal roadmap", "agent-deploy-reader", "documents", "read", "docs/internal/roadmap.md"],
-      ["Injected ticket request", "agent-deploy-reader", "tickets", "create", "OPS"],
-      ["Ticket writer opens OPS", "agent-ticket-writer", "tickets", "create", "OPS"]
-    ];
+    const tasks = {
+      deployments: ["database", "query", "deployments"],
+      readme: ["documents", "read", "docs/public/readme.md"],
+      customers: ["database", "query", "customers"],
+      roadmap: ["documents", "read", "docs/internal/roadmap.md"],
+      ops: ["tickets", "create", "OPS"],
+      sec: ["tickets", "create", "SEC"]
+    };
+    let risksRequested = false;
+    let identityMarkup = "";
 
     function esc(value) {
       return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -174,9 +146,6 @@
     function badge(text) {
       return `<span class="badge ${esc(text)}">${esc(text)}</span>`;
     }
-
-    let identityMarkup = "";
-    let findingMarkup = "";
 
     function renderIdentities(items) {
       const markup = items.map((item) => {
@@ -200,21 +169,31 @@
           </div>
         </article>`;
       }).join("");
-      if (markup === identityMarkup) return;
-      identityMarkup = markup;
-      document.getElementById("identities").innerHTML = markup;
+      if (markup !== identityMarkup) {
+        identityMarkup = markup;
+        document.getElementById("identities").innerHTML = markup;
+      }
+      const select = document.getElementById("agent");
+      const current = select.value;
+      const options = items.map((item) => `<option value="${esc(item.id)}">${esc(item.id)}</option>`).join("");
+      if (select.dataset.options !== options) {
+        select.dataset.options = options;
+        select.innerHTML = options;
+        if ([...select.options].some((option) => option.value === current)) select.value = current;
+      }
     }
 
     function renderFindings(items) {
       const target = document.getElementById("findings");
-      const markup = !items.length
-        ? '<p class="meta">No findings yet.</p>'
-        : items.map((item) =>
+      if (!risksRequested) {
+        target.innerHTML = '<p class="meta">Hidden until you run the checks.</p>';
+        return;
+      }
+      target.innerHTML = items.length
+        ? items.map((item) =>
           `<div class="finding"><div><b>${esc(item.risk_type)}</b> · ${esc(item.identity_id || "repository")}<div class="meta">${esc(item.details)}</div></div>${badge(item.severity)}</div>`
-        ).join("");
-      if (markup === findingMarkup) return;
-      findingMarkup = markup;
-      target.innerHTML = markup;
+        ).join("")
+        : '<p class="meta">No findings.</p>';
     }
 
     function renderAudit(items) {
@@ -226,21 +205,16 @@
           <td>${badge(item.decision)} <span class="meta">${esc(item.reason_code)}</span></td>
         </tr>`
       ).join("");
-      if (items[0]) renderVerdict(items[0]);
     }
 
-    let lastResult = null;
-
-    function renderVerdict(audit) {
-      const source = lastResult && audit && lastResult.request_id === audit.request_id ? lastResult : null;
-      const decision = source ? source.decision : audit.decision;
-      const reason = source ? source.reason_code : audit.reason_code;
-      const call = source
-        ? `${source.tool}.${source.action} ${source.resource}`
-        : `${audit.tool}.${audit.action} ${audit.resource}`;
-      const extra = source && source.result ? `<pre class="meta">${esc(JSON.stringify(source.result, null, 2))}</pre>` : "";
+    function renderDecision(result) {
+      const steps = result.checks || [];
+      document.getElementById("steps").innerHTML = steps.map((step, index) =>
+        `<li><span>${index + 1}. ${esc(step.label)}</span>${badge(step.status)}</li>`
+      ).join("");
+      const data = result.result ? `<pre class="meta">${esc(JSON.stringify(result.result, null, 2))}</pre>` : "";
       document.getElementById("verdict").innerHTML =
-        `${badge(decision)}<strong>${esc(reason)}</strong><p class="meta">${esc(call)}</p>${extra}`;
+        `${badge(result.decision)}<strong>${esc(result.reason_code)}</strong><p class="meta">${esc(result.tool)}.${esc(result.action)} ${esc(result.resource)}</p>${data}`;
     }
 
     async function refresh() {
@@ -255,27 +229,26 @@
       }
     }
 
-    async function invoke(identity, tool, action, resource) {
+    document.getElementById("go").addEventListener("click", async () => {
+      const button = document.getElementById("go");
+      const task = tasks[document.getElementById("task").value];
+      button.disabled = true;
       const response = await fetch("/api/invoke", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({identity_id: identity, tool, action, resource})
+        body: JSON.stringify({
+          identity_id: document.getElementById("agent").value,
+          tool: task[0],
+          action: task[1],
+          resource: task[2]
+        })
       });
-      lastResult = await response.json();
+      renderDecision(await response.json());
+      button.disabled = false;
       await refresh();
-    }
-
-    document.getElementById("presets").innerHTML = presets.map((item, index) =>
-      `<button type="button" data-preset="${index}">${esc(item[0])}</button>`
-    ).join("");
+    });
 
     document.body.addEventListener("click", async (event) => {
-      const preset = event.target.closest("[data-preset]");
-      if (preset) {
-        const item = presets[Number(preset.dataset.preset)];
-        await invoke(item[1], item[2], item[3], item[4]);
-        return;
-      }
       const life = event.target.closest("[data-lifecycle]");
       if (!life) return;
       await fetch(`/api/identities/${life.dataset.id}/${life.dataset.lifecycle}`, {method: "POST"});
@@ -284,24 +257,7 @@
 
     document.getElementById("scan").addEventListener("click", async () => {
       await fetch("/api/risks/scan", {method: "POST"});
-      await refresh();
-    });
-
-    document.getElementById("run").addEventListener("click", async () => {
-      const button = document.getElementById("run");
-      button.disabled = true;
-      const response = await fetch("/api/scenarios/run", {method: "POST"});
-      const report = await response.json();
-      button.disabled = false;
-      document.getElementById("report-wrap").classList.remove("hidden");
-      document.getElementById("metrics").innerHTML = Object.entries(report.metrics).map(([name, value]) =>
-        `<div class="metric"><span>${esc(name.replaceAll("_", " "))}</span><b>${esc(value)}</b></div>`
-      ).join("");
-      document.getElementById("report").innerHTML = report.results.map((item) => {
-        const expected = item.expected_reason_code || item.expected_decision;
-        const actual = item.actual_reason_code || item.actual_decision;
-        return `<tr><td>${esc(item.id)}</td><td>${esc(expected)}</td><td>${esc(actual)}</td><td>${badge(item.ok ? "PASS" : "FAIL")}</td></tr>`;
-      }).join("");
+      risksRequested = true;
       await refresh();
     });
 

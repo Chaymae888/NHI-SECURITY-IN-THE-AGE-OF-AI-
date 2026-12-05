@@ -45,6 +45,34 @@ def _audit(identity_id: str | None, tool: str, action: str, resource: str, decis
     return payload
 
 
+CHECK_ORDER = (
+    ("DENY_UNAUTHENTICATED", "Credential known"),
+    ("DENY_EXPIRED", "Not expired"),
+    ("DENY_REVOKED", "Not revoked"),
+    ("DENY_IDENTITY_INACTIVE", "Identity active"),
+    ("DENY_TOOL_NOT_ALLOWED", "Tool allowed"),
+    ("DENY_ACTION_NOT_ALLOWED", "Action allowed"),
+    ("DENY_RESOURCE_OUT_OF_SCOPE", "Resource in scope"),
+)
+
+
+def decision_steps(stop_reason: str | None) -> list[dict]:
+    """Show each check in order. Later checks stay skipped after the first failure."""
+    failed = stop_reason not in {None, "ALLOW"}
+    steps = []
+    seen_failure = False
+    for reason, label in CHECK_ORDER:
+        if seen_failure:
+            status = "skipped"
+        elif failed and stop_reason == reason:
+            status = "failed"
+            seen_failure = True
+        else:
+            status = "passed"
+        steps.append({"label": label, "status": status})
+    return steps
+
+
 def authorize(identity_id: str | None, token: str | None, tool: str, action: str, resource: str) -> dict:
     decision, reason, resolved_id = _decide(identity_id, token, tool, action, resource)
     recorded = _audit(resolved_id, tool, action, resource, decision, reason)
@@ -56,6 +84,7 @@ def authorize(identity_id: str | None, token: str | None, tool: str, action: str
         "tool": tool,
         "action": action,
         "resource": resource,
+        "checks": decision_steps(None if reason == "ALLOW" else reason),
     }
 
 
