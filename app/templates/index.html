@@ -62,10 +62,27 @@
     .high { background: var(--warn-bg); color: var(--warn); }
     .skipped { background: var(--paper); color: var(--muted); }
     .unowned { color: var(--warn); font-weight: 700; }
-    .verdict { min-height: 72px; margin-top: 16px; }
+    .pipeline { display: flex; flex-direction: column; margin-top: 12px; }
+    .stage { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; align-items: start; min-height: 44px; position: relative; }
+    .stage .line { position: absolute; left: 12px; top: 20px; width: 3px; height: calc(100% - 6px); background: var(--line); border-radius: 99px; overflow: hidden; }
+    .stage .line span { display: block; width: 100%; height: 0; background: var(--allow); }
+    .stage.passed .line span { height: 100%; transition: height .35s ease; }
+    .stage .dot { width: 16px; height: 16px; border-radius: 50%; margin: 2px auto 0; background: var(--line); position: relative; z-index: 1; }
+    .stage .label { font-size: 15px; color: var(--muted); padding-top: 0; }
+    .stage.running .dot { background: var(--accent); box-shadow: 0 0 0 5px rgba(31, 75, 153, .18); }
+    .stage.passed .dot { background: var(--allow); }
+    .stage.failed .dot { background: var(--deny); }
+    .stage.passed .label { color: var(--allow); font-weight: 700; }
+    .stage.failed .label { color: var(--deny); font-weight: 700; }
+    .overlay { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(28, 25, 21, .45); }
+    .overlay.open { display: flex; }
+    .dialog { width: min(440px, 100%); background: var(--panel); border-radius: 16px; padding: 20px 22px 16px; box-shadow: 0 18px 48px rgba(28, 25, 21, .28); }
+    .dialog .row { align-items: center; }
+    .verdict { min-height: 64px; margin-top: 8px; }
     .verdict strong { display: block; font-size: 40px; letter-spacing: -0.04em; line-height: 1; margin-top: 6px; }
-    .steps { list-style: none; margin: 16px 0 0; padding: 0; }
-    .steps li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    @media (prefers-reduced-motion: reduce) {
+      .stage.passed .line span { transition: none; }
+    }
     .mini-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
     .mini-row button { padding: 4px 8px; font-size: 13px; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -85,7 +102,7 @@
     <div>
       <p class="eyebrow">Non-human identity security</p>
       <h1>Can this agent do this task?</h1>
-      <p class="lede">Pick an agent and a task. The checks below show where the request is allowed or stopped. The browser never sees the token.</p>
+      <p class="lede">Pick an agent and a task. A window opens and the checks run from top to bottom. The result appears at the end.</p>
     </div>
     <button id="scan" type="button">Run risk checks</button>
   </header>
@@ -108,8 +125,6 @@
         <option value="sec">Open a SEC ticket</option>
       </select>
       <button id="go" class="primary run" type="button">Run task</button>
-      <div id="verdict" class="verdict"><span class="meta">The checks appear here after a task runs.</span></div>
-      <ol id="steps" class="steps"></ol>
     </section>
     <section class="span">
       <h2>Risk findings</h2>
@@ -125,6 +140,17 @@
       </table>
     </section>
   </main>
+  <div id="overlay" class="overlay">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <div class="row">
+        <h2 id="dialog-title">Decision</h2>
+        <button id="close" type="button">Close</button>
+      </div>
+      <p id="dialog-task" class="meta"></p>
+      <div id="pipeline" class="pipeline"></div>
+      <div id="verdict" class="verdict"></div>
+    </div>
+  </div>
   <script>
     const tasks = {
       deployments: ["database", "query", "deployments"],
@@ -207,14 +233,66 @@
       ).join("");
     }
 
-    function renderDecision(result) {
-      const steps = result.checks || [];
-      document.getElementById("steps").innerHTML = steps.map((step, index) =>
-        `<li><span>${index + 1}. ${esc(step.label)}</span>${badge(step.status)}</li>`
-      ).join("");
+    let playId = 0;
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function showVerdict(result) {
       const data = result.result ? `<pre class="meta">${esc(JSON.stringify(result.result, null, 2))}</pre>` : "";
       document.getElementById("verdict").innerHTML =
         `${badge(result.decision)}<strong>${esc(result.reason_code)}</strong><p class="meta">${esc(result.tool)}.${esc(result.action)} ${esc(result.resource)}</p>${data}`;
+    }
+
+    function closeDialog() {
+      playId += 1;
+      document.getElementById("overlay").classList.remove("open");
+      document.getElementById("go").disabled = false;
+    }
+
+    document.getElementById("close").addEventListener("click", closeDialog);
+
+    async function renderDecision(result) {
+      const id = ++playId;
+      const steps = result.checks || [];
+      const pipeline = document.getElementById("pipeline");
+      const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const agent = document.getElementById("agent");
+      const task = document.getElementById("task");
+      document.getElementById("dialog-task").textContent =
+        `${agent.options[agent.selectedIndex].text} · ${task.options[task.selectedIndex].text}`;
+      document.getElementById("overlay").classList.add("open");
+      pipeline.innerHTML = steps.map((step, index) =>
+        `<div class="stage pending">
+          ${index < steps.length - 1 ? '<div class="line"><span></span></div>' : ""}
+          <div class="dot"></div>
+          <div class="label">${index + 1}. ${esc(step.label)}</div>
+        </div>`
+      ).join("");
+      document.getElementById("verdict").innerHTML = '<span class="meta">Checking…</span>';
+      const nodes = [...pipeline.querySelectorAll(".stage")];
+      for (let index = 0; index < steps.length; index += 1) {
+        if (id !== playId) return;
+        const status = steps[index].status;
+        if (status === "skipped") {
+          nodes[index].className = "stage skipped";
+          continue;
+        }
+        if (!instant) {
+          nodes[index].className = "stage running";
+          await sleep(480);
+          if (id !== playId) return;
+        }
+        nodes[index].className = `stage ${status}`;
+        if (!instant) await sleep(220);
+        if (status === "failed") {
+          for (let rest = index + 1; rest < nodes.length; rest += 1) nodes[rest].className = "stage skipped";
+          break;
+        }
+      }
+      if (id !== playId) return;
+      showVerdict(result);
     }
 
     async function refresh() {
@@ -243,7 +321,7 @@
           resource: task[2]
         })
       });
-      renderDecision(await response.json());
+      await renderDecision(await response.json());
       button.disabled = false;
       await refresh();
     });

@@ -35,7 +35,7 @@ The page has two parts. On the left, four identities:
 | `agent-reporting` | carol | same vault path as the ticket writer | Query `deployments` |
 | `agent-legacy-admin` | none | expired | Wildcard permission, still marked active |
 
-On the right, choose an agent and a task, then click **Run task**. The seven checks appear in order. Passed checks are marked, the first failure stops the list, and later checks stay skipped.
+On the right, choose an agent and a task, then click **Run task**. A window opens in the center of the screen. The seven checks light up from top to bottom, with a green line between the ones that pass. The allow or deny result appears after the last check. A failure stops the line, and the later checks stay gray. Close the window when you are ready for the next task.
 
 | Agent | Task | Result |
 |---|---|---|
