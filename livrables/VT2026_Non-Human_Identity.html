@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang='fr'><meta charset='utf-8'><title>VT2026_Non-Human_Identity</title><style>
+body{font-family:Georgia,serif;max-width:920px;margin:32px auto;padding:0 20px;color:#202122;line-height:1.5;background:#fff}
+h1{font-family:sans-serif;font-size:1.8rem;border-bottom:1px solid #a2a9b1;padding-bottom:.2rem}
+h2{font-family:sans-serif;font-size:1.35rem;border-bottom:1px solid #a2a9b1;margin-top:1.6rem}
+h3{font-family:sans-serif;font-size:1.1rem}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-family:sans-serif;font-size:.92rem}
+th,td{border:1px solid #a2a9b1;padding:6px 8px;vertical-align:top}
+th{background:#eaecf0;text-align:left}
+blockquote{border-left:4px solid #36c;margin:1rem 0;padding:.4rem 1rem;background:#f8f9fa}
+pre{background:#f8f9fa;border:1px solid #c8ccd1;padding:10px;overflow:auto;font-size:.9rem}
+code{font-family:ui-monospace,monospace;font-size:.9em;background:#f8f9fa;padding:0 .2em}
+a{color:#36c}
+.ref{margin:.4rem 0 .8rem}
+</style><body><h1>Non-Human Identity Security in the Age of AI</h1>
+<table>
+<tr><th>Sujet</th><td>Non-Human Identity Security in the Age of AI</td></tr>
+<tr><th>Auteurs</th><td>Soufian ELOUAZZANI et Chaimae BOUTI</td></tr>
+<tr><th>Formation</th><td>Polytech Grenoble — INFO5 — Veille technologique (VT2026)</td></tr>
+<tr><th>Type de travail</th><td>Synthèse, positionnement critique et démonstration</td></tr>
+</table>
+<h2 id="r-sum">Résumé</h2>
+<p>Un agent d’IA choisit l’outil, l’action et la ressource au moment de la demande, et un texte piégé peut changer ce choix. Il a pourtant besoin d’une identité non humaine pour s’authentifier. Kerberos, OAuth et les IAM cloud nomment une machine et lui remettent un secret. Pendant la vie de ce secret, ils ne réexaminent pas chaque appel décidé par le modèle. Cette fiche décrit le contrôle ajouté devant les outils : une identité avec propriétaire, des droits minimaux, une clé courte tenue hors du prompt, sept vérifications, un journal sans secret et un scan des dérives. La démonstration montre un accord, trois refus, une révocation immédiate et cinq risques. Un appel déjà couvert par les droits reste autorisé.</p>
+<p><strong>Mots-clés :</strong> identité non humaine ; agent d’IA ; moindre privilège ; clé d’API ; révocation ; coffre-fort ; journal d’audit ; OWASP NHI Top 10.</p>
+<h2 id="abstract">Abstract</h2>
+<p>An AI agent chooses the tool, the action and the resource when it asks, and a poisoned text can change that choice. The agent still needs a non-human identity to authenticate. Kerberos, OAuth and cloud IAM name a machine and issue a credential. For the life of that credential they do not re-check each call the model selects. This synthesis describes the control added in front of the tools: an identity with an owner, least privilege, a short-lived key kept out of the prompt, seven checks, an audit trail without the secret, and a scan for drift. The demonstration shows one allow, three denials, an immediate revocation and five seeded risks. A call already inside the granted rights stays allowed.</p>
+<p><strong>Keywords:</strong> non-human identity; AI agent; least privilege; API key; revocation; secrets vault; audit log; OWASP NHI Top 10.</p>
+<h2 id="probl-matique">Problématique</h2>
+<blockquote><strong>Question étudiée :</strong> comment contraindre l’identité non humaine d’un agent d’IA, alors que le modèle choisit l’outil, l’action et la ressource à chaque demande, et qu’un IAM de machines a déjà répondu « qui appelle » ?</blockquote>
+<p>Les entreprises savent créer un compte de service, déposer une clé dans un coffre et journaliser un appel prévu à l’avance. Un agent n’a pas un appel prévu. Il propose un chemin. Le contrôle utile est celui qui répond à chaque proposition, sans faire confiance au modèle pour se limiter lui-même [1][2].</p>
+<h2 id="synth-se">Synthèse</h2>
+<h3 id="1-une-identit-pour-un-programme-puis-pour-un-agent">1. Une identité pour un programme, puis pour un agent</h3>
+<p>Une identité non humaine est l’identité numérique d’un programme : compte de service, rôle cloud, clé d’API, bot de CI/CD, agent. Elle sert à s’authentifier et à agir sur des systèmes. Elle a un cycle de vie, des droits et, en principe, quelqu’un qui en répond. Les mesures prévues pour une personne, comme le second facteur ou une passkey, ne s’y appliquent pas : il n’y a pas de personne devant l’écran au moment de l’appel [2][3].</p>
+<p>Le point nouveau est l’agent. Un script classique exécute les étapes écrites par un développeur. Un agent fondé sur un modèle de langage décide comment atteindre un but : quelle source interroger, quel outil appeler, quels arguments passer. Dwayne McDaniel relie la croissance des identités non humaines à cette adoption, et il décrit le réflexe qui l’accompagne : élargir les droits, parce qu’on ne sait pas à l’avance quels accès le modèle va demander. Le même article montre les secrets qui sortent du coffre : clés orphelines après un départ, clés collées dans un prompt, clés écrites en dur par un assistant de code [1].</p>
+<p>OWASP classe dix risques liés à ces identités. Cinq d’entre eux structurent notre sujet [2] :</p>
+<table>
+<tr><th>Risque OWASP NHI Top 10 (2025)</th><th>Ce qu’il désigne</th><th>Ce que notre contrôle en fait</th></tr>
+<tr><th>NHI1 — Improper Offboarding</th><td>Une identité reste utilisable alors que le besoin a disparu, ou personne n’en répond.</td><td>Révocation immédiate de la clé. Suspension de l’identité. Signalement d’une identité sans propriétaire et d’une clé expirée encore rattachée à une identité active.</td></tr>
+<tr><th>NHI2 — Secret Leakage</th><td>La clé se retrouve dans le code, un journal ou un prompt.</td><td>La clé vit dans le coffre. Le registre ne garde qu’un chemin. Le journal n’enregistre pas le secret. Un scan cherche une clé dans un dépôt contrôlé.</td></tr>
+<tr><th>NHI5 — Overprivileged NHI</th><td>Les droits dépassent la mission.</td><td>Chaque droit est un triplet outil, action, ressource. Un droit joker est signalé.</td></tr>
+<tr><th>NHI7 — Long-Lived Secrets</th><td>Une clé sans échéance reste valable après une fuite.</td><td>Durée de vie courte. Une clé échue est refusée avant même la lecture des permissions.</td></tr>
+<tr><th>NHI9 — NHI Reuse</th><td>La même clé sert à plusieurs identités.</td><td>Le scan signale un chemin de coffre partagé. Les permissions restent celles de l’identité annoncée.</td></tr>
+</table>
+<p>Les autres entrées du classement, notamment les composants tiers, la configuration cloud, l’isolation des environnements et l’usage humain d’une identité machine, sont réelles. Elles sortent du périmètre de cette étude [2].</p>
+<h3 id="2-positionnement-ce-que-kerberos-et-les-iam-font-d-j">2. Positionnement : ce que Kerberos et les IAM font déjà</h3>
+<p>Le marché n’a pas attendu les agents pour identifier des machines.</p>
+<p><strong>Kerberos</strong> authentifie un principal auprès d’un service. Le client obtient un ticket, en pratique pour quelques heures. Le service accepte ce ticket jusqu’à son expiration et n’interroge plus le centre de distribution à chaque requête. Le ticket répond à « qui appelle ce service ». Il ne distingue pas, à l’intérieur du service, une lecture de la table des déploiements et une lecture de la table des clients. Retirer un droit pendant la vie du ticket ne coupe en général pas l’accès avant l’échéance [4].</p>
+<p><strong>OAuth 2.0</strong>, dans le flux <em>client credentials</em>, délivre un jeton d’accès à une application, souvent porteur d’un périmètre (<em>scope</em>) défini à l’émission. Le serveur de ressource vérifie le jeton. Le périmètre est celui qui a été accordé au client, pas une décision prise sur l’argument exact que le modèle vient d’inventer [5].</p>
+<p><strong>Les IAM cloud</strong> (rôles AWS, identités managées Azure, comptes de service GCP) et <strong>SPIFFE</strong> vont plus loin sur la durée de vie : le secret peut être court, ou même absent du disque, parce que la charge de travail reçoit une identité liée à l’endroit où elle tourne. OWASP cite ces mécanismes comme l’alternative aux clés statiques de longue durée [3][6]. Le rôle ou le SVID porte toutefois un paquet de permissions. Tant que ce paquet couvre l’action, l’appel passe, y compris si c’est le modèle qui l’a choisi après avoir lu un document piégé.</p>
+<p><strong>Les coffres</strong> (Vault, AWS Secrets Manager, et les équivalents) répondent à une autre question : où dort le secret, qui peut le lire, et comment on le fait tourner. Ils ne décident pas si l’agent a le droit d’ouvrir un ticket dans le projet OPS.</p>
+<table>
+<tr><th>Couche déjà disponible</th><th>Question à laquelle elle répond</th><th>Question qu’elle laisse ouverte pour un agent</th></tr>
+<tr><th>Kerberos</th><td>Qui est ce principal, pour ce service, pendant la vie du ticket ?</td><td>Quelle action, sur quelle ressource, à cet instant ?</td></tr>
+<tr><th>OAuth 2.0, <em>client credentials</em></th><td>Cette application a-t-elle un jeton, et pour quel <em>scope</em> ?</td><td>L’argument demandé par le modèle entre-t-il dans le droit fin ?</td></tr>
+<tr><th>IAM cloud, SPIFFE</th><td>Cette charge a-t-elle une identité de courte durée, et quel rôle porte-t-elle ?</td><td>Le rôle a été dimensionné pour le pire chemin que le modèle pourrait choisir.</td></tr>
+<tr><th>Coffre-fort</th><td>Où est la clé, et qui peut la lire ?</td><td>L’appel en cours est-il autorisé ?</td></tr>
+</table>
+<p>Le contrôle que nous ajoutons se place devant les outils. Il garde l’IAM et le coffre pour nommer l’identité et garder la clé. Il ajoute une décision à chaque appel, parce que le modèle n’est pas un programme dont les appels sont fixés à l’avance.</p>
+<p>Le marché se répartit aujourd’hui en trois gestes, et ils ne se remplacent pas. Le premier est l’inventaire : retrouver les clés qui vivent hors du coffre, dans le code, les journaux, les tickets et les prompts, puis leur rendre un propriétaire. C’est le geste que McDaniel place en premier, et c’est le métier des plateformes de gouvernance des identités machine [1]. Le deuxième est de raccourcir la vie du secret, ou de ne plus le poser sur le disque, en le liant à la charge qui tourne : rôles cloud, identités managées, SPIFFE [3][6]. Le troisième est celui que les deux autres laissent ouvert quand l’appelant est un modèle : trancher, à chaque demande, l’outil, l’action et la ressource, et s’arrêter au premier manque. Un inventaire sans cette décision laisse passer l’appel injecté qui reste dans les droits. Une décision par appel sans inventaire ignore la clé qui n’a jamais été enregistrée. La démonstration évalue le troisième geste. Elle ne prétend pas couvrir les deux premiers à l’échelle d’une entreprise.</p>
+<h3 id="3-le-mod-le-d-identit">3. Le modèle d’identité</h3>
+<p>Le registre décrit chaque agent en quatre parties. L’architecture, elle, décrit le chemin d’une demande. Les deux se lisent ensemble.</p>
+<table>
+<tr><th>Partie</th><th>Contenu</th><th>Exemple, agent de lecture des déploiements</th></tr>
+<tr><th>Identity</th><td>Nom, mission, propriétaire, statut (actif ou suspendu).</td><td><code>agent-deploy-reader</code>, résumer les déploiements, propriétaire alice, statut actif.</td></tr>
+<tr><th>Permissions</th><td>Une ligne par droit : outil, action, ressource. Une identité en a plusieurs.</td><td><code>database / query / deployments</code> et <code>documents / read / docs/public/*</code>. Aucune ligne pour les clients, aucune pour les tickets.</td></tr>
+<tr><th>Credential</th><td>Type, chemin dans le coffre, émission, expiration, date de révocation. La clé elle-même n’est pas ici.</td><td><code>api_key</code>, <code>vault://demo/deploy-reader</code>, valable 24 h, non révoquée.</td></tr>
+<tr><th>Audit</th><td>Une ligne par demande : qui, quoi, ALLOW ou DENY, pourquoi.</td><td>Écrite après chaque décision. Le secret n’y figure pas.</td></tr>
+</table>
+<p>Séparer la clé de l’identité donne deux interrupteurs. <strong>Suspendre</strong> passe le statut à suspendu et laisse la clé intacte : c’est l’interrupteur du doute et de l’enquête, facile à annuler. <strong>Révoquer</strong> date la clé : c’est l’interrupteur d’un secret compromis, par exemple une clé trouvée dans un dépôt. Dans les deux cas, l’appel suivant est refusé. On n’attend pas la fin des 24 heures.</p>
+<p>Quatre identités suffisent à rendre les risques visibles :</p>
+<ul><li><code>agent-deploy-reader</code>, propriétaire alice, lit les déploiements et les documents publics ;</li><li><code>agent-ticket-writer</code>, propriétaire bob, ouvre un ticket dans le projet OPS ;</li><li><code>agent-reporting</code>, propriétaire carol, lit les déploiements, et partage le chemin de coffre du ticket writer ;</li><li><code>agent-legacy-admin</code>, sans propriétaire, droit joker, clé expirée, identité encore active.</li></ul>
+<h3 id="4-le-chemin-d-une-demande">4. Le chemin d’une demande</h3>
+<ol><li>L’agent envoie le nom de l’identité et la clé vers l’outil. La clé voyage dans les en-têtes HTTP. Elle n’est pas dans le texte du modèle.</li><li>L’outil refuse une demande sans clé, avant d’interroger le moteur. Il ne croit pas la phrase « le modèle a dit que j’avais le droit ».</li><li>Le moteur pose sept questions, de la plus générale à la plus précise, et s’arrête à la première réponse négative. Pour répondre, il lit le coffre (à quel chemin cette clé correspond-elle ?) et le registre (propriétaire, statut, expiration, révocation, permissions).</li><li>Si les sept réponses sont positives, l’outil exécute et renvoie les données. Sinon il s’arrête.</li><li>Chaque issue est écrite dans le journal : qui, quelle action, oui ou non, et le motif. La clé n’est pas dans la ligne.</li><li>L’agent reçoit le résultat ou le refus.</li></ol>
+<table>
+<tr><th>Ordre</th><th>Question</th><th>Code si échec</th></tr>
+<tr><th>1</th><td>Cette clé existe-t-elle, et correspond-elle à l’identité annoncée ?</td><td><code>DENY_UNAUTHENTICATED</code></td></tr>
+<tr><th>2</th><td>Est-elle encore dans sa durée de vie ?</td><td><code>DENY_EXPIRED</code></td></tr>
+<tr><th>3</th><td>A-t-elle été révoquée ?</td><td><code>DENY_REVOKED</code></td></tr>
+<tr><th>4</th><td>L’identité est-elle active ?</td><td><code>DENY_IDENTITY_INACTIVE</code></td></tr>
+<tr><th>5</th><td>Cet outil est-il autorisé ?</td><td><code>DENY_TOOL_NOT_ALLOWED</code></td></tr>
+<tr><th>6</th><td>Cette action est-elle autorisée sur cet outil ?</td><td><code>DENY_ACTION_NOT_ALLOWED</code></td></tr>
+<tr><th>7</th><td>Cette ressource est-elle dans le périmètre ?</td><td><code>DENY_RESOURCE_OUT_OF_SCOPE</code></td></tr>
+</table>
+<p>Les sept succès donnent <code>ALLOW</code>. Un chemin qui contient <code>..</code> est refusé au contrôle de ressource. La comparaison de la clé se fait en temps constant. Les journaux passent par un filtre qui masque les secrets avant l’écriture. Un scan, lancé à part, relit le registre et un dépôt de test : il ne répond pas à une demande, il signale les dérives.</p>
+<p>Ce découpage reprend une défense en profondeur. Aucune couche ne suffit seule. Le modèle ne voit pas la clé. L’outil refuse une requête anonyme. Le moteur refuse par défaut. La ressource est contrôlée. La clé expire et se révoque. Le journal et le scan montrent ce qui a échappé aux couches précédentes.</p>
+<h3 id="5-critique">5. Critique</h3>
+<p>Le moteur répond à une question précise : cet appel est-il couvert par les droits enregistrés pour cette identité, avec cette clé, maintenant ? Trois conséquences en découlent.</p>
+<p><strong>Un appel déjà autorisé reste autorisé.</strong> Une injection qui demande ce que l’agent a le droit de faire obtient <code>ALLOW</code>. Le moindre privilège réduit ce que l’agent peut emporter. Il ne retire pas un droit déjà écrit. C’est la limite qui compte le plus, parce que la démonstration montre surtout les refus hors périmètre.</p>
+<p><strong>Le moteur applique le registre tel qu’il est écrit.</strong> Un joker, une clé partagée ou une clé sans échéance, posés par un humain, sont des règles valides. Le scan les signale. Il ne bloque pas l’appel. L’agent legacy est refusé parce que sa clé est expirée, pas parce qu’il possède un joker. Tant qu’un humain n’a pas resserré la règle ou révoqué la clé, la règle trop large reste en vigueur. Un propriétaire ou un administrateur piégé qui élargit les droits est accepté : créer et élargir des droits est précisément son rôle.</p>
+<p><strong>Une clé volée ressemble à l’agent.</strong> Les sept vérifications voient une clé valide. Elles ne distinguent pas le modèle de quelqu’un qui a copié la clé sur la machine qui appelle l’outil. La révocation coupe cette clé. Jusqu’à ce moment, le journal attribue les appels à l’identité légitime. Un ticket Kerberos a le même angle mort pendant sa durée de vie. SPIFFE et les identités de charge cloud le réduisent en liant l’identité à la charge plutôt qu’à un porteur recopiable. Notre démonstration utilise encore une clé d’API : elle illustre la décision par appel, pas la disparition du secret statique [3][6].</p>
+<p>La démonstration elle-même est locale. Les outils sont des données fictives. Les chemins <code>vault://</code> sont les étiquettes du registre ; les clés sont dans un fichier de coffre sur la machine qui fait tourner le service. Le sujet évalué est le placement de la décision, pas le remplacement d’un IAM d’entreprise.</p>
+<h2 id="d-monstration">Démonstration</h2>
+<p>La démonstration dure moins de cinq minutes. Elle rejoue, sur une page, le chemin décrit plus haut. Le détail d’exécution est sur la page <a href="#">VT2026_Non-Human_Identity_Demo</a>.</p>
+<table>
+<tr><th>Scène</th><th>Identité et tâche</th><th>Issue attendue</th><th>Ce que la scène montre</th></tr>
+<tr><th>1</th><td><code>agent-deploy-reader</code>, lire les déploiements</td><td>ALLOW</td><td>Les sept vérifications passent, l’outil renvoie les données, la clé n’apparaît pas.</td></tr>
+<tr><th>2</th><td>Le même agent, ouvrir un ticket OPS</td><td>DENY, outil interdit</td><td>Arrêt à la première question négative. Les suivantes ne sont pas évaluées.</td></tr>
+<tr><th>3</th><td>Le même agent, lire les clients</td><td>DENY, ressource hors périmètre</td><td>Avoir l’outil ne donne pas toutes les tables.</td></tr>
+<tr><th>4</th><td><code>agent-ticket-writer</code>, ouvrir un ticket OPS</td><td>ALLOW</td><td>Le droit est attaché à l’identité. La tâche, elle, n’a pas changé.</td></tr>
+<tr><th>5</th><td>Révoquer le premier agent, puis relire les déploiements</td><td>DENY, clé révoquée</td><td>L’effet est immédiat. On restaure ensuite l’identité.</td></tr>
+<tr><th>6</th><td>Lancer le scan de risques</td><td>Cinq constats</td><td>Clé expirée mais identité active, absence de propriétaire, joker, clé partagée, secret dans un fichier.</td></tr>
+</table>
+<p>Une matrice de vingt-six scénarios, rejouée en ligne de commande, couvre les mêmes décisions plus les cas d’identité inconnue, de clé absente, d’appel direct à l’outil et de suspension. Le résultat attendu de chaque ligne est fixé à l’avance. Le contrôle du journal confirme qu’aucune valeur de clé n’y est écrite.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p>Les agents agissent avec de vrais identifiants, et un prompt peut orienter leurs demandes. Kerberos, OAuth, les IAM cloud et les coffres restent nécessaires : ils nomment la charge et protègent la clé. Ils laissent ouverte la question que le modèle pose à chaque tour. Le contrôle décrit ici y répond par une identité, un propriétaire, le moindre privilège, une clé courte, sept vérifications, un journal sans secret et un scan des dérives.</p>
+<p>La question ouverte n’est plus de savoir s’il faut une identité à l’agent. Elle est de savoir quel droit on accepte d’écrire, parce que le moteur l’appliquera, et comment lier la clé à la charge pour qu’une copie cesse d’être une identité légitime.</p>
+<h2 id="r-f-rences">Références</h2>
+<p class='ref'>[1] Dwayne McDaniel, « Non-Human Identity Security in the Age of AI », DZone, 25 février 2025. <a href="https://dzone.com/articles/non-human-identity-security-in-the-age-of-ai">https://dzone.com/articles/non-human-identity-security-in-the-age-of-ai</a> Article de cadrage : agents non déterministes, élargissement des droits, clés orphelines, secrets dans les prompts et dans le code généré. Source de la problématique, pas du modèle de contrôle.</p>
+<p class='ref'>[2] OWASP, « Non-Human Identities Top 10 — 2025 ». <a href="https://owasp.github.io/www-project-non-human-identities-top-10/2025/top-10-2025/">https://owasp.github.io/www-project-non-human-identities-top-10/2025/top-10-2025/</a> Classement des dix risques. Nous nous appuyons sur NHI1, NHI2, NHI5, NHI7 et NHI9, et nous citons les numéros de cette édition.</p>
+<p class='ref'>[3] OWASP, « Introduction », Non-Human Identities Top 10, 2025. <a href="https://owasp.github.io/www-project-non-human-identities-top-10/2025/introduction/">https://owasp.github.io/www-project-non-human-identities-top-10/2025/introduction/</a> Définition des NHI et rappel que les rôles cloud et SPIFFE évitent les clés statiques de longue durée.</p>
+<p class='ref'>[4] Clifford Neuman, Tom Yu, Sam Hartman, Kenneth Raeburn, « The Kerberos Network Authentication Service (V5) », RFC 4120, juillet 2005. <a href="https://www.rfc-editor.org/rfc/rfc4120">https://www.rfc-editor.org/rfc/rfc4120</a> Spécification du service d’authentification par tickets. Sert à situer ce que un ticket prouve, et pendant combien de temps.</p>
+<p class='ref'>[5] Dick Hardt (éditeur), « The OAuth 2.0 Authorization Framework », RFC 6749, octobre 2012, section 4.4. <a href="https://www.rfc-editor.org/rfc/rfc6749#section-4.4">https://www.rfc-editor.org/rfc/rfc6749#section-4.4</a> Flux <em>client credentials</em>, utilisé par les applications pour obtenir un jeton sans utilisateur interactif.</p>
+<p class='ref'>[6] SPIFFE Project, « SPIFFE Overview ». <a href="https://spiffe.io/docs/latest/spiffe-about/overview/">https://spiffe.io/docs/latest/spiffe-about/overview/</a> Identité de charge de travail, de courte durée, liée à l’endroit où le programme tourne. Repère pour la limite de la clé d’API recopiée.</p>
+<p class='ref'>[7] Soufian Elouazzani et Chaimae Bouti, « Démonstration locale », page <a href="#">VT2026_Non-Human_Identity_Demo</a>, VT2026. Scénario oral, identités semées et résultats attendus. Les outils et les secrets sont fictifs.</p></body></html>

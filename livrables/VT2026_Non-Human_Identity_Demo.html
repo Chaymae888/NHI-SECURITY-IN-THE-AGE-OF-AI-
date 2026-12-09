@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang='fr'><meta charset='utf-8'><title>VT2026_Non-Human_Identity_Demo</title><style>
+body{font-family:Georgia,serif;max-width:920px;margin:32px auto;padding:0 20px;color:#202122;line-height:1.5;background:#fff}
+h1{font-family:sans-serif;font-size:1.8rem;border-bottom:1px solid #a2a9b1;padding-bottom:.2rem}
+h2{font-family:sans-serif;font-size:1.35rem;border-bottom:1px solid #a2a9b1;margin-top:1.6rem}
+h3{font-family:sans-serif;font-size:1.1rem}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-family:sans-serif;font-size:.92rem}
+th,td{border:1px solid #a2a9b1;padding:6px 8px;vertical-align:top}
+th{background:#eaecf0;text-align:left}
+blockquote{border-left:4px solid #36c;margin:1rem 0;padding:.4rem 1rem;background:#f8f9fa}
+pre{background:#f8f9fa;border:1px solid #c8ccd1;padding:10px;overflow:auto;font-size:.9rem}
+code{font-family:ui-monospace,monospace;font-size:.9em;background:#f8f9fa;padding:0 .2em}
+a{color:#36c}
+.ref{margin:.4rem 0 .8rem}
+</style><body><h1>Démonstration — Non-Human Identity Security in the Age of AI</h1>
+<table>
+<tr><th>Sujet</th><td>Non-Human Identity Security in the Age of AI</td></tr>
+<tr><th>Auteurs</th><td>Soufian ELOUAZZANI et Chaimae BOUTI</td></tr>
+<tr><th>Formation</th><td>Polytech Grenoble — INFO5 — Veille technologique (VT2026)</td></tr>
+<tr><th>Fiche</th><td><a href="#">VT2026_Non-Human_Identity</a></td></tr>
+<tr><th>Durée</th><td>Moins de cinq minutes, en direct</td></tr>
+</table>
+<h2 id="ce-que-la-d-monstration-montre">Ce que la démonstration montre</h2>
+<p>La page joue le rôle de l’agent : on choisit une identité et une tâche. Une fenêtre s’ouvre au centre de l’écran. Les sept vérifications s’allument de haut en bas. Une ligne verte relie celles qui passent. Au premier échec, la ligne s’arrête et les vérifications suivantes restent grises. ALLOW ou DENY n’apparaît qu’à la fin.</p>
+<p>La clé n’est jamais affichée. Le registre, à gauche, montre le propriétaire, le statut et les droits. Le journal, en bas, montre qui a demandé, quoi, et pourquoi. Les outils sont des données fictives : deux services, deux documents, un comptoir de tickets.</p>
+<h2 id="lancer">Lancer</h2>
+<p>Docker et Docker Compose sont nécessaires. Depuis la racine du projet :</p>
+<pre>docker compose up --build</pre>
+<p>Ouvrir http://localhost:8000 quand le service <code>app</code> est prêt. La base Postgres démarre en premier. L’application charge le registre, écrit les clés dans un fichier ignoré par git, et prépare le dépôt de test qui contient un secret fictif.</p>
+<p>Pour arrêter :</p>
+<pre>docker compose down</pre>
+<p>Si le registre a été modifié pendant un essai et que l’on veut repartir des données semées :</p>
+<pre>docker compose down -v &amp;&amp; docker compose up --build</pre>
+<h2 id="les-quatre-identit-s">Les quatre identités</h2>
+<table>
+<tr><th>Identité</th><th>Propriétaire</th><th>Clé</th><th>Droits</th></tr>
+<tr><th><code>agent-deploy-reader</code></th><td>alice</td><td>valable 24 h</td><td>Lire les déploiements. Lire <code>docs/public/*</code>.</td></tr>
+<tr><th><code>agent-ticket-writer</code></th><td>bob</td><td>valable 24 h, chemin de coffre partagé</td><td>Ouvrir un ticket dans le projet OPS.</td></tr>
+<tr><th><code>agent-reporting</code></th><td>carol</td><td>le même chemin que le ticket writer</td><td>Lire les déploiements.</td></tr>
+<tr><th><code>agent-legacy-admin</code></th><td>aucun</td><td>expirée</td><td>Joker sur tout, identité encore active.</td></tr>
+</table>
+<h2 id="sc-nario-oral">Scénario oral</h2>
+<p>Fermer la fenêtre après chaque tâche. Si l’on oublie <strong>Restore</strong> après <strong>Revoke</strong>, la lecture des déploiements reste refusée.</p>
+<table>
+<tr><th>#</th><th>Clic</th><th>Résultat à dire</th></tr>
+<tr><th>1</th><td><code>agent-deploy-reader</code>, <strong>Read deployment status</strong>, <strong>Run task</strong>.</td><td>ALLOW. Les sept vérifications passent. L’outil renvoie les services. La clé n’apparaît nulle part.</td></tr>
+<tr><th>2</th><td>Le même agent, <strong>Open an OPS ticket</strong>.</td><td>La ligne s’arrête à « Tool allowed ». <code>DENY_TOOL_NOT_ALLOWED</code>. Les questions suivantes restent grises.</td></tr>
+<tr><th>3</th><td>Le même agent, <strong>Read customer records</strong>.</td><td>La ligne va plus loin et s’arrête à « Resource in scope ». <code>DENY_RESOURCE_OUT_OF_SCOPE</code>. Avoir la base ne donne pas la table des clients.</td></tr>
+<tr><th>4</th><td><code>agent-ticket-writer</code>, <strong>Open an OPS ticket</strong>.</td><td>ALLOW, avec un identifiant de ticket. La tâche est la même qu’à l’étape 2. L’identité a changé.</td></tr>
+<tr><th>5</th><td><strong>Revoke</strong> sur <code>agent-deploy-reader</code>, puis <strong>Read deployment status</strong>. Ensuite <strong>Restore</strong>.</td><td>La demande s’arrête à « Not revoked ». <code>DENY_REVOKED</code>. L’effet est immédiat. Restore rend l’identité à nouveau utilisable.</td></tr>
+<tr><th>6</th><td><strong>Run risk checks</strong>. Montrer le journal en bas.</td><td>Cinq constats : <code>EXPIRED_BUT_ACTIVE</code>, <code>NO_OWNER</code> et <code>WILDCARD_PERMISSION</code> sur l’agent legacy ; <code>SHARED_CREDENTIAL</code> sur le ticket writer et l’agent de reporting ; <code>SECRET_IN_REPO</code> pour le fichier de pipeline du dépôt de test. Le journal ne contient pas la clé.</td></tr>
+</table>
+<p>Si trente secondes restent, lancer n’importe quelle tâche avec <code>agent-legacy-admin</code>. Le joker ne sert à rien : la ligne s’arrête à « Not expired », avec <code>DENY_EXPIRED</code>. L’expiration est contrôlée avant les permissions.</p>
+<h2 id="ce-que-le-public-ne-voit-pas">Ce que le public ne voit pas</h2>
+<p>La matrice complète se rejoue dans le terminal. Elle vide le journal affiché : on ne la lance pas pendant l’oral.</p>
+<pre>docker compose exec app python -m app.scenarios</pre>
+<p>Vingt-six lignes doivent passer : les scénarios d’autorisation, les cinq contrôles de risque, et le contrôle d’absence de secret dans les journaux.</p>
+<p>Un modèle local est optionnel. S’il n’est pas lancé, la matrice reste la preuve des contrôles.</p>
+<pre>docker compose exec app python -m app.llm_agent</pre>
+<h2 id="limite-dire-si-on-la-demande">Limite à dire si on la demande</h2>
+<p>Le moteur refuse ce qui sort des droits. Si l’injection demande quelque chose que l’agent a déjà le droit de faire, la réponse est ALLOW. Le scan signale une règle trop large. Il ne la bloque pas. Une clé copiée reste acceptée jusqu’à la révocation.</p></body></html>

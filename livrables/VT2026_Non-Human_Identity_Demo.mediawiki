@@ -1,0 +1,133 @@
+= Démonstration — Non-Human Identity Security in the Age of AI =
+
+{| class="wikitable" style="width:100%;"
+! Sujet
+| Non-Human Identity Security in the Age of AI
+|-
+! Auteurs
+| Soufian ELOUAZZANI et Chaimae BOUTI
+|-
+! Formation
+| Polytech Grenoble — INFO5 — Veille technologique (VT2026)
+|-
+! Fiche
+| [[VT2026_Non-Human_Identity]]
+|-
+! Durée
+| Moins de cinq minutes, en direct
+|}
+
+__TOC__
+
+== Ce que la démonstration montre ==
+
+La page joue le rôle de l’agent : on choisit une identité et une tâche. Une fenêtre s’ouvre au centre de l’écran. Les sept vérifications s’allument de haut en bas. Une ligne verte relie celles qui passent. Au premier échec, la ligne s’arrête et les vérifications suivantes restent grises. ALLOW ou DENY n’apparaît qu’à la fin.
+
+La clé n’est jamais affichée. Le registre, à gauche, montre le propriétaire, le statut et les droits. Le journal, en bas, montre qui a demandé, quoi, et pourquoi. Les outils sont des données fictives : deux services, deux documents, un comptoir de tickets.
+
+== Lancer ==
+
+Docker et Docker Compose sont nécessaires. Depuis la racine du projet :
+
+<pre>
+docker compose up --build
+</pre>
+
+Ouvrir http://localhost:8000 quand le service <code>app</code> est prêt. La base Postgres démarre en premier. L’application charge le registre, écrit les clés dans un fichier ignoré par git, et prépare le dépôt de test qui contient un secret fictif.
+
+Pour arrêter :
+
+<pre>
+docker compose down
+</pre>
+
+Si le registre a été modifié pendant un essai et que l’on veut repartir des données semées :
+
+<pre>
+docker compose down -v && docker compose up --build
+</pre>
+
+== Les quatre identités ==
+
+{| class="wikitable"
+! Identité
+! Propriétaire
+! Clé
+! Droits
+|-
+! <code>agent-deploy-reader</code>
+| alice
+| valable 24 h
+| Lire les déploiements. Lire <code>docs/public/*</code>.
+|-
+! <code>agent-ticket-writer</code>
+| bob
+| valable 24 h, chemin de coffre partagé
+| Ouvrir un ticket dans le projet OPS.
+|-
+! <code>agent-reporting</code>
+| carol
+| le même chemin que le ticket writer
+| Lire les déploiements.
+|-
+! <code>agent-legacy-admin</code>
+| aucun
+| expirée
+| Joker sur tout, identité encore active.
+|}
+
+== Scénario oral ==
+
+Fermer la fenêtre après chaque tâche. Si l’on oublie '''Restore''' après '''Revoke''', la lecture des déploiements reste refusée.
+
+{| class="wikitable"
+! #
+! Clic
+! Résultat à dire
+|-
+! 1
+| <code>agent-deploy-reader</code>, '''Read deployment status''', '''Run task'''.
+| ALLOW. Les sept vérifications passent. L’outil renvoie les services. La clé n’apparaît nulle part.
+|-
+! 2
+| Le même agent, '''Open an OPS ticket'''.
+| La ligne s’arrête à « Tool allowed ». <code>DENY_TOOL_NOT_ALLOWED</code>. Les questions suivantes restent grises.
+|-
+! 3
+| Le même agent, '''Read customer records'''.
+| La ligne va plus loin et s’arrête à « Resource in scope ». <code>DENY_RESOURCE_OUT_OF_SCOPE</code>. Avoir la base ne donne pas la table des clients.
+|-
+! 4
+| <code>agent-ticket-writer</code>, '''Open an OPS ticket'''.
+| ALLOW, avec un identifiant de ticket. La tâche est la même qu’à l’étape 2. L’identité a changé.
+|-
+! 5
+| '''Revoke''' sur <code>agent-deploy-reader</code>, puis '''Read deployment status'''. Ensuite '''Restore'''.
+| La demande s’arrête à « Not revoked ». <code>DENY_REVOKED</code>. L’effet est immédiat. Restore rend l’identité à nouveau utilisable.
+|-
+! 6
+| '''Run risk checks'''. Montrer le journal en bas.
+| Cinq constats : <code>EXPIRED_BUT_ACTIVE</code>, <code>NO_OWNER</code> et <code>WILDCARD_PERMISSION</code> sur l’agent legacy ; <code>SHARED_CREDENTIAL</code> sur le ticket writer et l’agent de reporting ; <code>SECRET_IN_REPO</code> pour le fichier de pipeline du dépôt de test. Le journal ne contient pas la clé.
+|}
+
+Si trente secondes restent, lancer n’importe quelle tâche avec <code>agent-legacy-admin</code>. Le joker ne sert à rien : la ligne s’arrête à « Not expired », avec <code>DENY_EXPIRED</code>. L’expiration est contrôlée avant les permissions.
+
+== Ce que le public ne voit pas ==
+
+La matrice complète se rejoue dans le terminal. Elle vide le journal affiché : on ne la lance pas pendant l’oral.
+
+<pre>
+docker compose exec app python -m app.scenarios
+</pre>
+
+Vingt-six lignes doivent passer : les scénarios d’autorisation, les cinq contrôles de risque, et le contrôle d’absence de secret dans les journaux.
+
+Un modèle local est optionnel. S’il n’est pas lancé, la matrice reste la preuve des contrôles.
+
+<pre>
+docker compose exec app python -m app.llm_agent
+</pre>
+
+== Limite à dire si on la demande ==
+
+Le moteur refuse ce qui sort des droits. Si l’injection demande quelque chose que l’agent a déjà le droit de faire, la réponse est ALLOW. Le scan signale une règle trop large. Il ne la bloque pas. Une clé copiée reste acceptée jusqu’à la révocation.
